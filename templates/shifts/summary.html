@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}集計{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+  <h4 class="mb-0">📊 勤務時間集計 — {{ year }}年{{ month }}月</h4>
+  <div class="d-flex gap-2">
+    {% set pm = month - 1 if month > 1 else 12 %}
+    {% set py = year if month > 1 else year - 1 %}
+    {% set nm = month + 1 if month < 12 else 1 %}
+    {% set ny = year if month < 12 else year + 1 %}
+    <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('shifts.summary', year=py, month=pm) }}">◀ 前月</a>
+    <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('shifts.summary', year=ny, month=nm) }}">翌月 ▶</a>
+  </div>
+</div>
+
+{% for role, label, badge in [("staff","社員","primary"), ("part","アルバイト","success")] %}
+  <h5 class="mt-4">
+    <span class="badge bg-{{ badge }}">{{ label }}</span>
+  </h5>
+  <table class="table table-hover align-middle mb-4">
+    <thead class="table-light">
+      <tr><th>名前</th><th>出勤日数</th><th>合計時間</th><th>割合（週40h換算）</th></tr>
+    </thead>
+    <tbody>
+      {% set found = namespace(v=false) %}
+      {% for row in summary_data %}
+        {% if row.user.role == role %}
+          {% set found.v = true %}
+          {% set pct = [[(row.hours / 40 * 100)|int, 0]|max, 100]|min %}
+          <tr>
+            <td>{{ row.user.username }}</td>
+            <td>{{ row.count }} 日</td>
+            <td><strong>{{ row.hours }} h</strong></td>
+            <td style="min-width:160px">
+              <div class="progress" style="height:18px">
+                <div class="progress-bar bg-{{ badge }}"
+                     style="width:{{ pct }}%">{{ pct }}%</div>
+              </div>
+            </td>
+          </tr>
+        {% endif %}
+      {% endfor %}
+      {% if not found.v %}
+        <tr><td colspan="4" class="text-muted">データなし</td></tr>
+      {% endif %}
+    </tbody>
+  </table>
+{% endfor %}
+{% endblock %}

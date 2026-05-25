@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% block title %}シフト表（管理）{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+  <h4 class="mb-0">📋 シフト表（管理用）— {{ year }}年{{ month }}月</h4>
+  <div class="d-flex gap-2">
+    {% set pm = month - 1 if month > 1 else 12 %}
+    {% set py = year if month > 1 else year - 1 %}
+    {% set nm = month + 1 if month < 12 else 1 %}
+    {% set ny = year if month < 12 else year + 1 %}
+    <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('shifts.shift_admin', year=py, month=pm) }}">◀ 前月</a>
+    <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('shifts.shift_admin', year=ny, month=nm) }}">翌月 ▶</a>
+  </div>
+</div>
+
+{% if not grouped %}
+  <p class="text-muted">この月の希望はまだ登録されていません。</p>
+{% else %}
+  {% for date_str, roles in grouped | dictsort %}
+    <div class="card mb-3 shadow-sm">
+      <div class="card-header fw-bold bg-light">
+        📅 {{ date_str }}
+      </div>
+      <div class="card-body row g-3">
+
+        <!-- 社員 -->
+        <div class="col-md-6">
+          <h6 class="text-primary">👔 社員</h6>
+          {% if roles.staff %}
+            <ul class="list-group list-group-flush">
+              {% for w in roles.staff %}
+                <li class="list-group-item d-flex justify-content-between align-items-center">
+                  <span>{{ w.user.username }}</span>
+                  <span class="badge bg-primary rounded-pill">
+                    {{ w.start_time }}〜{{ w.end_time }}
+                  </span>
+                </li>
+              {% endfor %}
+            </ul>
+          {% else %}
+            <p class="text-muted small mb-0">希望なし</p>
+          {% endif %}
+        </div>
+
+        <!-- アルバイト -->
+        <div class="col-md-6">
+          <h6 class="text-success">🧑‍💼 アルバイト</h6>
+          {% if roles.part %}
+            <ul class="list-group list-group-flush">
+              {% for w in roles.part %}
+                <li class="list-group-item d-flex justify-content-between align-items-center">
+                  <span>{{ w.user.username }}</span>
+                  <span class="badge bg-success rounded-pill">
+                    {{ w.start_time }}〜{{ w.end_time }}
+                  </span>
+                </li>
+              {% endfor %}
+            </ul>
+          {% else %}
+            <p class="text-muted small mb-0">希望なし</p>
+          {% endif %}
+        </div>
+
+      </div>
+    </div>
+  {% endfor %}
+{% endif %}
+{% endblock %}

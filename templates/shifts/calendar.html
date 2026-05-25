@@ -1,0 +1,149 @@
+{% extends "base.html" %}
+{% block title %}希望収集{% endblock %}
+
+{% block head %}
+<!-- FullCalendar -->
+<link  href="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.11/index.global.min.css" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.11/index.global.min.js"></script>
+{% endblock %}
+
+{% block content %}
+<h4 class="mb-3">📅 シフト希望収集</h4>
+<p class="text-muted small">日付をクリックして希望時間を登録できます。登録済みの日はクリックで編集・削除できます。</p>
+
+<div id="calendar"></div>
+
+<!-- 登録・編集モーダル -->
+<div class="modal fade" id="wishModal" tabindex="-1">
+  <div class="modal-dialog modal-sm">
+    <div class="modal-content">
+      <div class="modal-header bg-primary text-white">
+        <h5 class="modal-title" id="modalTitle">希望を登録</h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="wishId">
+        <div class="mb-3">
+          <label class="form-label fw-bold">日付</label>
+          <input type="text" id="wishDate" class="form-control" readonly>
+        </div>
+        <div class="row mb-3">
+          <div class="col">
+            <label class="form-label fw-bold">開始</label>
+            <input type="time" id="wishStart" class="form-control" value="09:00">
+          </div>
+          <div class="col">
+            <label class="form-label fw-bold">終了</label>
+            <input type="time" id="wishEnd" class="form-control" value="17:00">
+          </div>
+        </div>
+        <div class="mb-2">
+          <label class="form-label fw-bold">メモ（任意）</label>
+          <input type="text" id="wishNote" class="form-control" placeholder="例：午前のみ希望">
+        </div>
+        <div id="modalError" class="text-danger small d-none"></div>
+      </div>
+      <div class="modal-footer flex-column gap-2">
+        <button class="btn btn-primary w-100" id="btnSave">保存</button>
+        <button class="btn btn-outline-danger w-100 d-none" id="btnDelete">この希望を削除</button>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const EVENTS = {{ events_json | safe }};
+const modal  = new bootstrap.Modal(document.getElementById("wishModal"));
+
+function showError(msg) {
+  const el = document.getElementById("modalError");
+  el.textContent = msg;
+  el.classList.remove("d-none");
+}
+function clearError() {
+  document.getElementById("modalError").classList.add("d-none");
+}
+
+const calendar = new FullCalendar.Calendar(document.getElementById("calendar"), {
+  initialView:  "dayGridMonth",
+  locale:       "ja",
+  height:       "auto",
+  events:       EVENTS,
+  eventColor:   "#0d6efd",
+
+  // 空の日付をクリック → 新規登録
+  dateClick(info) {
+    document.getElementById("modalTitle").textContent = "希望を登録";
+    document.getElementById("wishId").value    = "";
+    document.getElementById("wishDate").value  = info.dateStr;
+    document.getElementById("wishStart").value = "09:00";
+    document.getElementById("wishEnd").value   = "17:00";
+    document.getElementById("wishNote").value  = "";
+    document.getElementById("btnDelete").classList.add("d-none");
+    clearError();
+    modal.show();
+  },
+
+  // 既存イベントをクリック → 編集
+  eventClick(info) {
+    const ev = info.event;
+    const [startH, startM] = [ev.start.getHours(), ev.start.getMinutes()];
+    const [endH,   endM]   = [ev.end.getHours(),   ev.end.getMinutes()];
+    const pad = n => String(n).padStart(2, "0");
+
+    document.getElementById("modalTitle").textContent = "希望を編集";
+    document.getElementById("wishId").value    = ev.id;
+    document.getElementById("wishDate").value  = ev.startStr.slice(0, 10);
+    document.getElementById("wishStart").value = `${pad(startH)}:${pad(startM)}`;
+    document.getElementById("wishEnd").value   = `${pad(endH)}:${pad(endM)}`;
+    document.getElementById("wishNote").value  = ev.extendedProps.note || "";
+    document.getElementById("btnDelete").classList.remove("d-none");
+    clearError();
+    modal.show();
+  },
+});
+calendar.render();
+
+// 保存ボタン
+document.getElementById("btnSave").addEventListener("click", async () => {
+  clearError();
+  const payload = {
+    date:       document.getElementById("wishDate").value,
+    start_time: document.getElementById("wishStart").value,
+    end_time:   document.getElementById("wishEnd").value,
+    note:       document.getElementById("wishNote").value,
+  };
+  const res  = await fetch("/shifts/wish/save", {
+    method:  "POST",
+    headers: { "Content-Type": "application/json" },
+    body:    JSON.stringify(payload),
+  });
+  const data = await res.json();
+  if (!data.ok) { showError(data.msg); return; }
+
+  // カレンダーを更新（既存イベントを削除して追加）
+  const old = calendar.getEventById(data.event.id);
+  if (old) old.remove();
+  calendar.addEvent(data.event);
+  modal.hide();
+});
+
+// 削除ボタン
+document.getElementById("btnDelete").addEventListener("click", async () => {
+  const id = document.getElementById("wishId").value;
+  if (!id) return;
+  const res  = await fetch("/shifts/wish/delete", {
+    method:  "POST",
+    headers: { "Content-Type": "application/json" },
+    body:    JSON.stringify({ id }),
+  });
+  const data = await res.json();
+  if (!data.ok) { showError(data.msg); return; }
+  const ev = calendar.getEventById(id);
+  if (ev) ev.remove();
+  modal.hide();
+});
+</script>
+{% endblock %}

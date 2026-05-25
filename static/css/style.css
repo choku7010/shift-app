@@ -1,0 +1,14 @@
+/* FullCalendar の日付セルを少し高めに */
+.fc-daygrid-day {
+  min-height: 80px;
+}
+
+/* イベントのフォントサイズ */
+.fc-event-title {
+  font-size: 0.78rem;
+}
+
+/* カード影の統一 */
+.card {
+  border: none;
+}
